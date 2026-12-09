@@ -1,0 +1,43 @@
+name: Render AI Reels Video (FFmpeg)
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Unique job identifier (used for artifact name)"
+        required: true
+        type: string
+      payload_b64:
+        description: "Base64-encoded UTF-8 JSON render payload"
+        required: true
+        type: string
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig
+          fi
+          ffmpeg -version | head -n 1
+          pip install --no-cache-dir httpx pythainlp
+      - name: Render vertical MP4 with FFmpeg
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          PAYLOAD_B64: ${{ inputs.payload_b64 }}
+        run: |
+          python3 render.py
+      - name: Upload rendered MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reels-${{ inputs.job_id }}
+          path: reels_${{ inputs.job_id }}.mp4
+          retention-days: 1
+          if-no-files-found: error
