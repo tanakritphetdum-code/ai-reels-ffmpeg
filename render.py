@@ -158,6 +158,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def render_scene_clip(image_path: Path, clip_path: Path, duration: float, idx: int) -> None:
+    # Normalize any input format (WebP, JPEG, PNG, AVIF) to PNG so ffmpeg -loop 1 always works reliably
+    norm_path = image_path.with_suffix(".png")
+    conv = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(image_path), "-frames:v", "1", str(norm_path)],
+        capture_output=True,
+        text=True,
+    )
+    if conv.returncode != 0 or not norm_path.exists():
+        raise RuntimeError(f"Scene {idx + 1} image decode failed:\n{conv.stderr[-800:]}")
+
     fps = 25
     frames = max(25, round(duration * fps))
     zoom_expr = (
@@ -176,7 +186,7 @@ def render_scene_clip(image_path: Path, clip_path: Path, duration: float, idx: i
     cmd = [
         "ffmpeg", "-y",
         "-loop", "1",
-        "-i", str(image_path),
+        "-i", str(norm_path),
         "-vf", vf,
         "-t", f"{duration:.3f}",
         "-r", str(fps),
